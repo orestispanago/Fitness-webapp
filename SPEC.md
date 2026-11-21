@@ -611,6 +611,8 @@ All paths below are inside `fitness/`.
   subtitle (a taller top margin, so less plot on phones), a bold value
   with a lighter age (rich-text markup in `buildDatedSubtitle`) and the
   value as the title with the name under it, compared on the real pages.
+  Band labels (VO2max, ACWR) in the same grey at 11 px, without ECharts'
+  white halo (2026-11-21); by default they took the band's pale fill.
 
   One JS file per page (`static/fitness.js`, `static/running.js`,
   `static/strength.js`), loaded at the end of that page's template, plus

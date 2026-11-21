@@ -151,7 +151,14 @@ function buildMarkArea(bands, lowest, highest) {
       { yAxis: to },
     ]);
   }
-  return { silent: true, label: { position: "insideTopLeft" }, data: data };
+  // Subtitle grey, no halo (see SPEC.md)
+  const label = {
+    position: "insideTopLeft",
+    color: "#54555a",
+    textBorderWidth: 0,
+    fontSize: 11,
+  };
+  return { silent: true, label: label, data: data };
 }
 
 function plotVo2maxChart() {
