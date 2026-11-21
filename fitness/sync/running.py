@@ -28,10 +28,7 @@ WEATHER_COLUMNS = [
 
 def is_run(activity):
     type_key = (activity.get("activityType") or {}).get("typeKey")
-    matches = False
-    if type_key == "running":
-        matches = True
-    return matches
+    return type_key == "running"
 
 
 def parse_run_name(name):

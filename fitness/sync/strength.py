@@ -31,10 +31,7 @@ SET_COLUMNS = [
 def is_workout_session(activity):
     """A strength activity done from a Garmin Connect workout."""
     type_key = (activity.get("activityType") or {}).get("typeKey")
-    matches = False
-    if type_key == "strength_training" and activity.get("workoutId"):
-        matches = True
-    return matches
+    return type_key == "strength_training" and bool(activity.get("workoutId"))
 
 
 def format_exercise_summary(activity):

@@ -53,10 +53,7 @@ def logout():
 
 
 def is_local_path(path):
-    local = False
-    if path.startswith("/") and not path.startswith(("//", "/\\")):
-        local = True
-    return local
+    return path.startswith("/") and not path.startswith(("//", "/\\"))
 
 
 @app.route("/")

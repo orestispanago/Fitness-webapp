@@ -124,17 +124,9 @@ function findBandForValue(bands, value) {
 
 // Whether value falls in band ({ from, to }; null = open-ended)
 function isInBand(value, band) {
-  let inside = false;
-  if (value !== null && value !== undefined) {
-    inside = true;
-    if (band.from !== null && value < band.from) {
-      inside = false;
-    }
-    if (band.to !== null && value >= band.to) {
-      inside = false;
-    }
-  }
-  return inside;
+  return value !== null && value !== undefined
+    && (band.from === null || value >= band.from)
+    && (band.to === null || value < band.to);
 }
 
 // [date, value] pairs from one key of each point ("y" by default)

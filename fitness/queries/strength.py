@@ -91,8 +91,11 @@ def find_latest_label(rows):
 
 
 def find_latest_date(rows):
-    """Date of the latest session (rows are in session order)."""
-    return get_date_part(rows[-1]["start_time_local"])
+    """Date of the latest session (rows are in session order), or None."""
+    latest = None
+    if rows:
+        latest = get_date_part(rows[-1]["start_time_local"])
+    return latest
 
 
 def get_latest_dates(rows, labels):
