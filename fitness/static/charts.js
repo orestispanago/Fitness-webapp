@@ -151,10 +151,11 @@ function buildDateAxis() {
 }
 
 function getTooltipTrigger() {
+  let trigger = "mousemove|click";
   if (window.matchMedia("(pointer: coarse)").matches) {
-    return "click";
+    trigger = "click";
   }
-  return "mousemove|click";
+  return trigger;
 }
 
 // The frame every chart starts from; pages add series and adjust the rest

@@ -24,30 +24,31 @@ def load_daily_points(table, value_column):
 
 
 def calc_7day_rolling_mean(points):
-    if not points:
-        return []
-    df = pd.DataFrame(points)[["x", "y"]]
-    dates = pd.to_datetime(df["x"]).rename("date")
-    df = df.set_index(dates)
-    values = df["y"].astype(float)  # nulls -> NaN, skipped by the mean
-    df["y"] = values.rolling("7D").mean().round(2)
-    # NaN -> None for tojson; a float column can't hold None
-    df = df.astype(object)
-    df = df.where(df.notna(), None)
-    return df.to_dict("records")
+    records = []
+    if points:
+        df = pd.DataFrame(points)[["x", "y"]]
+        dates = pd.to_datetime(df["x"]).rename("date")
+        df = df.set_index(dates)
+        values = df["y"].astype(float)  # nulls -> NaN, skipped by the mean
+        df["y"] = values.rolling("7D").mean().round(2)
+        # NaN -> None for tojson; a float column can't hold None
+        df = df.astype(object)
+        df = df.where(df.notna(), None)
+        records = df.to_dict("records")
+    return records
 
 
 def calc_weight_change_per_month(points):
     """kg/month over the last 30 calendar days"""
-    if not points:
-        return None
-    df = pd.DataFrame(points)
-    df["x"] = pd.to_datetime(df["x"])
-    df_last_30 = df[df["x"] > df["x"].max() - pd.Timedelta(days=30)]
-    if len(df_last_30) < 2:
-        return None
-    days = df_last_30["x"].map(pd.Timestamp.toordinal)
-    return linear_regression(days, df_last_30["y"]).slope * 30
+    per_month = None
+    if points:
+        df = pd.DataFrame(points)
+        df["x"] = pd.to_datetime(df["x"])
+        df_last_30 = df[df["x"] > df["x"].max() - pd.Timedelta(days=30)]
+        if len(df_last_30) >= 2:
+            days = df_last_30["x"].map(pd.Timestamp.toordinal)
+            per_month = linear_regression(days, df_last_30["y"]).slope * 30
+    return per_month
 
 
 def load_vo2max():

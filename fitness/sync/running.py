@@ -73,11 +73,8 @@ def fetch_run_weather(client, activity_id):
     return client.get_activity_weather(activity_id)
 
 
-def fahrenheit_to_celsius(value):
-    celsius = None
-    if value is not None:
-        celsius = round((value - 32) * 5 / 9, 1)
-    return celsius
+def fahrenheit_to_celsius(fahrenheit):
+    return round((fahrenheit - 32) * 5 / 9, 1)
 
 
 def parse_weather(weather):
@@ -107,7 +104,9 @@ def sync_runs(conn, client, activities):
     )
     # Weather is fetched once, for new runs only
     sync_weather(conn, client, new_ids)
-    print(format_sync_counts("runs", len(rows), new_ids, changed_ids, deleted_ids))
+    print(
+        format_sync_counts("runs", len(rows), new_ids, changed_ids, deleted_ids)
+    )
 
 
 def sync_all(conn, client, activities):

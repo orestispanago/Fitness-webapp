@@ -1,14 +1,6 @@
-import sqlite3
 from datetime import date, timedelta
 
-from fitness.config import DB_PATH, FIRST_DATA_DATE
-
-
-def open_connection():
-    # mode=rw: fail if the DB doesn't exist instead of creating an empty one
-    conn = sqlite3.connect(f"file:{DB_PATH}?mode=rw", uri=True)
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+from fitness.config import FIRST_DATA_DATE
 
 
 def split_date_windows(start, end, max_days):

@@ -1,6 +1,7 @@
+from fitness.db import open_connection
 from fitness.garmin_client import get_client
 from fitness.sync import daily, running, strength
-from fitness.sync.common import fetch_all_activities, open_connection
+from fitness.sync.common import fetch_all_activities
 
 
 def main():

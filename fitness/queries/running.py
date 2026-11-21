@@ -1,4 +1,3 @@
-from fitness.config import BASE_HR_RUN_TYPE
 from fitness.db import get_db
 from fitness.queries.common import get_date_part
 
@@ -7,8 +6,7 @@ def load_run_pace():
     """One point per base-HR run: date and pace in seconds per km."""
     rows = get_db().execute(
         "SELECT start_time_local, distance_m, duration_s FROM runs"
-        " WHERE run_type = ? ORDER BY start_time_local",
-        (BASE_HR_RUN_TYPE,),
+        " WHERE run_type = 'Base-HR' ORDER BY start_time_local"
     ).fetchall()
     points = []
     for row in rows:
