@@ -245,7 +245,7 @@ service on the host).
   redirects to `/login`; a successful login redirects to the Fitness
   page, a failed one shows the form again with "Wrong username or
   password" (status 401). `login.html` is standalone (not extending
-  `base.html`): its own `<head>` with `style.css`, no nav, no scripts.
+  `base.html`): shares the `<head>` tags via `head.html`, no nav, no scripts.
   Centred form (max 320 px): blue "Fitness" heading, labels above
   fields, full-width filled accent-blue "Log in" button, error in red
   above it.
@@ -306,7 +306,7 @@ Decided 2026-11-20.
   icon: the F fits the centre safe zone), 180 `apple-touch-icon`, 32
   favicon. Generated
   once by a throwaway script; only the PNGs are committed.
-- `base.html` and `login.html` `<head>`: manifest link, favicon (32 and
+- `head.html`, included in the `<head>` of `base.html` and `login.html`: charset, viewport, `style.css`, manifest link, favicon (32 and
   192), `apple-touch-icon`, `apple-mobile-web-app-title` "Fitness",
   `apple-mobile-web-app-status-bar-style` `default`, `theme-color`
   `#ffffff`.
