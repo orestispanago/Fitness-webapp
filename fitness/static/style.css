@@ -51,14 +51,24 @@ nav a[aria-current="page"] {
   background: #f0f0f0;
 }
 
-/* Log out is an icon, so the nav fits one row on a 320 px phone */
-.logout-form svg {
-  display: block;
+/* Text labels on laptops, icons on phones (see the 600 px rule below) */
+nav form svg {
+  display: none;
 }
 
 .sync-form button:disabled {
   color: #aaa;
   cursor: default;
+}
+
+.sync-form button:disabled svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .chart {
@@ -70,15 +80,23 @@ nav a[aria-current="page"] {
 /* Shorter on phones, so a chart doesn't fill the screen; smaller gaps,
    like the Garmin app */
 @media (max-width: 600px) {
-  /* Smaller nav, so the links and Sync fit a 320 px phone in one row */
-  nav a,
-  .sync-form button {
+  /* Smaller nav and icon buttons, so the nav fits a 320 px phone in one row */
+  nav a {
     padding: 6px 8px;
     font-size: 0.9em;
   }
 
+  .sync-form button,
   .logout-form button {
     padding: 6px;
+  }
+
+  nav form svg {
+    display: block;
+  }
+
+  nav form .label {
+    display: none;
   }
 
   .chart {

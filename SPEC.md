@@ -149,7 +149,9 @@ authenticated session and token cache (own token path, not
 - A Sync button (`Sync`, styled like the nav links but in the accent
   blue; greyed out while syncing; 2026-11-08, replacing an outlined
   `↻ Sync` whose label wrapped onto two lines on a phone and whose size
-  didn't match the links) at the right end of the nav
+  didn't match the links; on phones, ≤ 600 px, an inline SVG
+  two-arrow icon (Feather `refresh-cw`) instead, spinning while
+  syncing; 2026-11-21) at the right end of the nav
   (in `base.html`, so on every page) runs the same `fitness.sync.main()` as the CLI, which still
   works. Added 2026-10-26.
   - It is a `<form method="post">` to `/sync` (POST, not a GET link: a
@@ -237,8 +239,9 @@ service on the host).
   request), signed with `SECRET_KEY` from `.env`. To revoke a guest,
   change the password and `SECRET_KEY` (logs everyone out).
   Logout: a POST form in the nav after Sync, styled like it, posting to
-  `/logout`, which clears the session. The button is an inline SVG
-  door-arrow icon with `title` and `aria-label` "Log out", so the nav
+  `/logout`, which clears the session. The button says "Log out" on
+  laptops and is an inline SVG door-arrow icon on phones (≤ 600 px,
+  `aria-label` "Log out"; 2026-11-21), so the nav
   fits one row on a 320 px phone.
   CSRF: `SESSION_COOKIE_SAMESITE = "Lax"`, no tokens.
   Not logged in: every request except `/login` and static files
@@ -595,8 +598,8 @@ All paths below are inside `fitness/`.
   alone in colour) and other Okabe–Ito colours (sky blue and orange
   about 2:1 on white, vermillion below AA and reads as a warning, the
   rest are status colours) were compared and not taken. On phones
-  (≤ 600 px) the links and Sync are 0.9em with `6px 8px` padding, so
-  the row (about 274 px) fits a 320 px phone's 288 px; at full size it
+  (≤ 600 px) the links are 0.9em with `6px 8px` padding and Sync and
+  Log out are icons with `6px` padding, so the row fits a 320 px phone's 288 px; at full size it
   needs about 328 px and cut Sync off. Chosen over padding cuts alone
   (about 8 px to spare) and letting Sync wrap to a second row. Chart
   titles are drawn by the chart (ECharts `title`, left as ECharts places
