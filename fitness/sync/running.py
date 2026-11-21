@@ -69,10 +69,6 @@ def parse_runs(activities):
     return rows
 
 
-def fetch_run_weather(client, activity_id):
-    return client.get_activity_weather(activity_id)
-
-
 def fahrenheit_to_celsius(fahrenheit):
     return round((fahrenheit - 32) * 5 / 9, 1)
 
@@ -92,7 +88,7 @@ def parse_weather(weather):
 def sync_weather(conn, client, activity_ids):
     rows = []
     for activity_id in activity_ids:
-        weather = fetch_run_weather(client, activity_id)
+        weather = client.get_activity_weather(activity_id)
         rows.append((activity_id,) + parse_weather(weather))
     update_rows(conn, "runs", WEATHER_COLUMNS, rows)
 

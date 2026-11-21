@@ -24,6 +24,10 @@ def check_credentials(username, password):
     return user_matches and password_matches
 
 
+def is_local_path(path):
+    return path.startswith("/") and not path.startswith(("//", "/\\"))
+
+
 @app.before_request
 def require_login():
     response = None
@@ -50,10 +54,6 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("login"))
-
-
-def is_local_path(path):
-    return path.startswith("/") and not path.startswith(("//", "/\\"))
 
 
 @app.route("/")
