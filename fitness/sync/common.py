@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from fitness.config import FIRST_DATA_DATE
 
@@ -12,6 +12,14 @@ from fitness.config import FIRST_DATA_DATE
 def fetch_all_activities(client):
     end = date.today().isoformat()
     return client.get_activities_by_date(FIRST_DATA_DATE, end)
+
+
+def store_sync_time(conn):
+    now = datetime.now().isoformat(timespec="seconds")
+    conn.execute(
+        "INSERT OR REPLACE INTO sync_status (id, last_synced_at) VALUES (1, ?)",
+        (now,),
+    )
 
 
 def load_stored_rows(conn, table, columns):

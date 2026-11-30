@@ -65,6 +65,11 @@ nav form svg {
   animation: spin 1s linear infinite;
 }
 
+/* Last auto-sync failed; cleared by a manual sync */
+.sync-form button.failed {
+  color: #c0392b;
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

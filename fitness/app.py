@@ -5,7 +5,7 @@ from flask import Flask, redirect, render_template, request, session, url_for
 
 from fitness import db
 from fitness.config import APP_PASSWORD, APP_USER, SECRET_KEY
-from fitness.queries import fitness, running, strength
+from fitness.queries import common, fitness, running, strength
 from fitness.sync import main as run_sync
 
 if not (APP_USER and APP_PASSWORD and SECRET_KEY):
@@ -16,6 +16,7 @@ app.secret_key = SECRET_KEY
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.teardown_appcontext(db.close_db)
+app.jinja_env.globals["is_sync_due"] = common.is_sync_due
 
 
 def check_credentials(username, password):

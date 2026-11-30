@@ -84,3 +84,10 @@ CREATE TABLE IF NOT EXISTS strength_sets (
     weight_kg REAL,
     PRIMARY KEY (activity_id, set_index)
 );
+
+-- Sync status: one row (see "Auto-sync on page load" in SPEC.md)
+
+CREATE TABLE IF NOT EXISTS sync_status (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    last_synced_at TEXT NOT NULL
+);

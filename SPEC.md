@@ -171,6 +171,19 @@ authenticated session and token cache (own token path, not
     messages (a bar, then a toast, were built or mocked up) as not worth
     the code: no `flash`, no `secret_key`. Per-table counts stay in the
     terminal output (`print` in `sync/`).
+- Auto-sync on page load (decided 2026-11-30). The page loads with the
+  stored data; if the last sync is over 1 hour old, `sync.js` POSTs to
+  `/sync` in the background and reloads the page when it's done. The
+  button shows the same syncing state as a manual sync.
+  - Last sync time: a one-row `sync_status(last_synced_at)` table,
+    written by `main()` in its single commit, so only successful syncs
+    (button, auto or CLI) count.
+  - On failure: no reload; `sync.js` sets a `localStorage` flag that
+    stops auto-sync on that device and marks the Sync button as failed
+    (text or icon in the login-error red `#c0392b`, `title` and
+    `aria-label` "Auto-sync failed").
+    A manual Sync clears the flag (and shows the 500 page if it fails
+    again). Avoids repeated failed Garmin logins.
 - On failure the last-good data stays: `main()` commits once at the end,
   so a failed sync writes nothing.
 - Activity sync by ID (`runs`, `strength_sessions`, `strength_sets`;
@@ -318,7 +331,7 @@ Decided 2026-11-20.
 
 ## Database schema
 
-10 tables, SQLite, defined in `schema.sql`. Foreign keys are declared and
+11 tables, SQLite, defined in `schema.sql`. Foreign keys are declared and
 enforced (`PRAGMA foreign_keys = ON`, which must be re-issued on every
 connection — SQLite doesn't persist it in the database file). No indexes
 beyond primary keys.
