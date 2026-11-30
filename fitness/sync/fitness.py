@@ -1,7 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 
 from fitness.config import FIRST_DATA_DATE
-from fitness.sync.common import list_days_in_range, split_date_windows
 
 # get_rhr_daily is documented as covering "up to ~1 year" per request
 RESTING_HR_MAX_DAYS = 365
@@ -9,6 +8,30 @@ RESTING_HR_MAX_DAYS = 365
 HRV_MAX_DAYS = 365
 # get_calories_daily uses the same endpoint as get_rhr_daily
 CALORIES_MAX_DAYS = 365
+
+
+def split_date_windows(start, end, max_days):
+    """Split the inclusive ISO date range into windows of at most max_days."""
+    windows = []
+    window_start = date.fromisoformat(start)
+    last = date.fromisoformat(end)
+    while window_start <= last:
+        window_end = window_start + timedelta(days=max_days - 1)
+        if window_end > last:
+            window_end = last
+        windows.append((window_start.isoformat(), window_end.isoformat()))
+        window_start = window_end + timedelta(days=1)
+    return windows
+
+
+def list_days_in_range(start, end):
+    days = []
+    day = date.fromisoformat(start)
+    last = date.fromisoformat(end)
+    while day <= last:
+        days.append(day.isoformat())
+        day = day + timedelta(days=1)
+    return days
 
 
 def find_daily_start_date(conn, table, value_column):

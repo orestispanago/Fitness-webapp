@@ -5,7 +5,7 @@ from flask import Flask, redirect, render_template, request, session, url_for
 
 from fitness import db
 from fitness.config import APP_PASSWORD, APP_USER, SECRET_KEY
-from fitness.queries import daily, running, strength
+from fitness.queries import fitness, running, strength
 from fitness.sync import main as run_sync
 
 if not (APP_USER and APP_PASSWORD and SECRET_KEY):
@@ -15,7 +15,7 @@ app = Flask(__name__)
 app.secret_key = SECRET_KEY
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-db.init_app(app)
+app.teardown_appcontext(db.close_db)
 
 
 def check_credentials(username, password):
@@ -63,18 +63,18 @@ def index():
 
 @app.route("/fitness")
 def fitness_page():
-    vo2max = daily.load_vo2max()
-    resting_hr = daily.load_resting_hr()
-    hrv = daily.load_hrv()
-    resting_hr_avg = daily.calc_7day_rolling_mean(resting_hr)
-    hrv_avg = daily.calc_7day_rolling_mean(hrv)
-    hrv_baseline = daily.load_hrv_baseline()
-    weight = daily.load_weight()
-    weight_avg = daily.calc_7day_rolling_mean(weight)
-    weight_trend = daily.calc_weight_change_per_month(weight)
-    sleep_shortfall = daily.load_sleep_shortfall()
-    sleep_shortfall_avg = daily.calc_7day_rolling_mean(sleep_shortfall)
-    acwr = daily.load_acwr()
+    vo2max = fitness.load_vo2max()
+    resting_hr = fitness.load_resting_hr()
+    hrv = fitness.load_hrv()
+    resting_hr_avg = fitness.calc_7day_rolling_mean(resting_hr)
+    hrv_avg = fitness.calc_7day_rolling_mean(hrv)
+    hrv_baseline = fitness.load_hrv_baseline()
+    weight = fitness.load_weight()
+    weight_avg = fitness.calc_7day_rolling_mean(weight)
+    weight_trend = fitness.calc_weight_change_per_month(weight)
+    sleep_shortfall = fitness.load_sleep_shortfall()
+    sleep_shortfall_avg = fitness.calc_7day_rolling_mean(sleep_shortfall)
+    acwr = fitness.load_acwr()
     return render_template(
         "fitness.html",
         vo2max=vo2max,

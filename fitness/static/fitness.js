@@ -56,13 +56,6 @@ const VO2MAX_BANDS = [
 
 const WEIGHT_MARKERS = [{ date: "2026-10-07", label: "Creatine" }];
 
-// 419 -> "6:59"
-function formatMinutes(minutes) {
-  const hours = Math.floor(minutes / 60);
-  const rest = String(minutes % 60).padStart(2, "0");
-  return `${hours}:${rest}`;
-}
-
 // ACWR status from the bands, e.g. "OPTIMAL · today"
 function buildAcwrSubtitle(element) {
   return buildSubtitle(element, (value) => findBandForValue(ACWR_BANDS, value).label);
@@ -71,7 +64,7 @@ function buildAcwrSubtitle(element) {
 // Daily values as dots plus their 7-day average as a line, read from the
 // element's data-points and data-average
 function buildDailyAverageOption(element, label) {
-  const option = buildChartOption(element, buildSubtitle(element).text);
+  const option = buildChartOption(element, buildSubtitle(element));
   option.series = [
     {
       name: label,
@@ -81,20 +74,14 @@ function buildDailyAverageOption(element, label) {
       symbolSize: 6,
       color: RAW_DATA_COLOR,
     },
-    {
-      name: "7-day average",
-      type: "line",
-      data: buildPairs(JSON.parse(element.dataset.average)),
-      symbol: "none",
-      color: ACCENT_COLOR,
-    },
+    buildAverageSeries("7-day average", JSON.parse(element.dataset.average)),
   ];
   return option;
 }
 
 function plotRestingHrChart() {
   const element = document.getElementById("resting-hr-chart");
-  return plotChart(element, buildDailyAverageOption(element, "Resting HR"));
+  plotChart(element, buildDailyAverageOption(element, "Resting HR"));
 }
 
 // Labelled vertical lines at dates, from markers like WEIGHT_MARKERS; the
@@ -129,7 +116,7 @@ function plotWeightChart() {
   if (trend !== null) {
     option.title.subtext = `${option.title.subtext} · ${formatWeightTrend(trend)}`;
   }
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 // Labelled horizontal bands behind the data, from bands like VO2MAX_BANDS;
@@ -163,18 +150,15 @@ function buildMarkArea(bands, lowest, highest) {
 
 function plotVo2maxChart() {
   const element = document.getElementById("vo2max-chart");
-  const option = buildChartOption(element, buildSubtitle(element).text);
+  const option = buildChartOption(element, buildSubtitle(element));
   option.series = [{
     name: "VO2max",
     type: "line",
     data: buildPairs(JSON.parse(element.dataset.points)),
-    // Small filled dots on a thinner line (see SPEC.md)
-    symbol: "circle",
-    symbolSize: 3,
-    lineStyle: { width: 1.5 },
+    ...DOTTED_LINE_STYLE,
     markArea: buildMarkArea(VO2MAX_BANDS, 0, 100),
   }];
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 // [date, value] pairs, with the points in band as red dots
@@ -202,7 +186,7 @@ function getAcwrAxisMax(extent) {
 
 function plotAcwrChart() {
   const element = document.getElementById("acwr-chart");
-  const option = buildChartOption(element, buildAcwrSubtitle(element).text);
+  const option = buildChartOption(element, buildAcwrSubtitle(element));
   option.yAxis.max = getAcwrAxisMax;
   option.series = [{
     name: "ACWR",
@@ -216,7 +200,7 @@ function plotAcwrChart() {
     lineStyle: { width: 1.5 },
     markArea: buildMarkArea(ACWR_BANDS, 0, 10),
   }];
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 // Orange for nights short of the sleep need, blue otherwise; half
@@ -247,7 +231,7 @@ function buildShortfallBars(points) {
 function formatShortfallItem(item) {
   let text = `${item.marker}7-day average: ${Math.round(item.value[1])} min`;
   if (item.seriesType === "bar") {
-    const slept = formatMinutes(item.data.slept);
+    const slept = formatClock(item.data.slept);
     text = `${item.marker}${item.value[1]} min (slept ${slept})`;
   }
   return text;
@@ -263,7 +247,7 @@ function formatShortfallTooltip(params) {
 
 function plotSleepChart() {
   const element = document.getElementById("sleep-chart");
-  const option = buildChartOption(element, buildSubtitle(element).text);
+  const option = buildChartOption(element, buildSubtitle(element));
   option.tooltip.formatter = formatShortfallTooltip;
   option.series = [
     {
@@ -271,15 +255,9 @@ function plotSleepChart() {
       type: "bar",
       data: buildShortfallBars(JSON.parse(element.dataset.points)),
     },
-    {
-      name: "7-day average",
-      type: "line",
-      data: buildPairs(JSON.parse(element.dataset.average)),
-      symbol: "none",
-      color: ACCENT_COLOR,
-    },
+    buildAverageSeries("7-day average", JSON.parse(element.dataset.average)),
   ];
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 function getHrvStatusColor(status) {
@@ -322,7 +300,7 @@ function buildHrvStrip(data, color) {
     stack: "baseline",
     symbol: "none",
     silent: true,
-    lineStyle: { width: 1, color: GREYS.guide },
+    lineStyle: { width: 1, color: GUIDE_COLOR },
     areaStyle: { color: color, opacity: 1 },
     z: 1,
   };
@@ -337,7 +315,7 @@ function buildHrvBaselineSeries(days) {
     stack: "baseline",
     symbol: "none",
     silent: true,
-    lineStyle: { width: 1, type: "dashed", color: GREYS.guide },
+    lineStyle: { width: 1, type: "dashed", color: GUIDE_COLOR },
     z: 1,
   };
   const lowStrip = buildHrvStrip(
@@ -403,13 +381,13 @@ function plotHrvChart() {
   const average = JSON.parse(element.dataset.average);
   const statuses = mapHrvStatuses(days);
   const option = buildDailyAverageOption(element, "HRV");
-  option.title.subtext = buildHrvSubtitle(element).text;
+  option.title.subtext = buildHrvSubtitle(element);
   option.tooltip.formatter = (params) => formatHrvTooltip(params, statuses);
   for (const series of buildHrvBaselineSeries(days)) {
     option.series.push(series);
   }
   option.series.push(buildHrvStatusSeries(days, average));
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 plotSleepChart();

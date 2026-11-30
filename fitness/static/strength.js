@@ -48,7 +48,7 @@ function plotExerciseTrendChart(element) {
     findRecordPoint(points),
     (point) => formatRecord(point, element.dataset.latestDate),
   );
-  const option = buildChartOption(element, subtitle.text);
+  const option = buildChartOption(element, subtitle);
   option.tooltip.formatter = (params) => formatTrendTooltip(points, params);
   option.series = [
     {
@@ -73,13 +73,10 @@ function plotExerciseTrendChart(element) {
       type: "line",
       color: ACCENT_COLOR,
       data: buildPairs(points, "avg"),
-      // As on VO2max (see SPEC.md)
-      symbol: "circle",
-      symbolSize: 3,
-      lineStyle: { width: 1.5 },
+      ...DOTTED_LINE_STYLE,
     },
   ];
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 // "11 days ago" under each tab's label

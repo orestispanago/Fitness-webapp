@@ -1,11 +1,6 @@
 import json
 
-from fitness.sync.common import (
-    format_sync_counts,
-    insert_rows,
-    load_stored_rows,
-    store_by_id,
-)
+from fitness.sync.common import format_sync_counts, insert_rows, store_by_id
 
 SESSION_COLUMNS = [
     "activity_id",
@@ -60,20 +55,8 @@ def parse_sessions(activities):
     return rows
 
 
-def find_sessions_needing_sets(conn, rows):
-    """New sessions and sessions whose exercise summary changed in Garmin."""
-    stored = load_stored_rows(
-        conn, "strength_sessions", ["activity_id", "exercise_summary"]
-    )
-    activity_ids = []
-    for row in rows:
-        activity_id = row[0]
-        if activity_id not in stored or stored[activity_id][1] != row[4]:
-            activity_ids.append(activity_id)
-    return activity_ids
-
-
 def sync_sessions(conn, rows):
+    """Returns the new and changed session ids (their sets need fetching)."""
     new_ids, changed_ids, deleted_ids = store_by_id(
         conn, "strength_sessions", SESSION_COLUMNS, rows
     )
@@ -82,6 +65,7 @@ def sync_sessions(conn, rows):
             "strength_sessions", len(rows), new_ids, changed_ids, deleted_ids
         )
     )
+    return new_ids + changed_ids
 
 
 # strength_sets
@@ -130,7 +114,5 @@ def sync_sets(conn, client, activity_ids):
 
 def sync_all(conn, client, activities):
     rows = parse_sessions(activities)
-    # Before storing: the comparison needs the old summaries
-    activity_ids = find_sessions_needing_sets(conn, rows)
-    sync_sessions(conn, rows)
+    activity_ids = sync_sessions(conn, rows)
     sync_sets(conn, client, activity_ids)

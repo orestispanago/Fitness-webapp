@@ -195,9 +195,10 @@ authenticated session and token cache (own token path, not
     glitch would otherwise empty it). Chosen over no guard and over
     skipping when more than a few rows would go: every row is restored
     by the next good sync, so a cut-short list costs little.
-  - Strength sets are fetched only for new sessions and sessions whose
-    `exercise_summary` changed; a changed session's sets are deleted and
-    re-inserted. Weather is fetched only for new runs.
+  - Strength sets are fetched only for new and changed sessions (any
+    stored column, `exercise_summary` included); a changed session's
+    sets are deleted and re-inserted. Weather is fetched only for new
+    runs.
   - Edit detection for sets: the list's `summarizedExerciseSets` (per
     exercise: `reps`, `sets`, `volume` = Σ weight × reps in g,
     `maxWeight`, …) is stored as JSON text in
@@ -338,7 +339,7 @@ without their session.
 ### Fitness page (7 tables)
 
 Shared refresh policy (all seven daily tables, via `find_daily_start_date` in
-`sync/daily.py`): `start` = the latest `calendar_date` whose value column is
+`sync/fitness.py`): `start` = the latest `calendar_date` whose value column is
 not null, or `FIRST_DATA_DATE` if there is none; `end = today`; rows are
 stored keyed on `calendar_date` (existing days overwritten). The start day is re-fetched (inclusive overlap — the
 last known day may still be partial).
@@ -359,21 +360,21 @@ is always present, so it can't signal missing data), `acwr_status`
 data — same reasoning as `sleep`).
 
 Dense tables: `hrv`'s API omits days without data, so the sync fills them
-in itself (`list_days_in_range` in `sync/common.py`); `training_load`'s API already
+in itself (`list_days_in_range` in `sync/fitness.py`); `training_load`'s API already
 returns every day. Nulls render as gaps in the line charts.
 
 Rolling averages: resting HR, HRV and weight are charted as daily dots
 (no connecting line; 6 px, Chart.js's size, rather than ECharts' 10 px
 default) plus a 7-day rolling-average line (`buildDailyAverageOption`
 in `fitness.js`). The average is computed in Python
-(`queries.daily.calc_7day_rolling_mean`, pandas `rolling("7D")`): for each stored
+(`queries.fitness.calc_7day_rolling_mean`, pandas `rolling("7D")`): for each stored
 day, the mean of the non-null values in the 7 calendar days ending on it
 (fewer values on sparse stretches, e.g. weight on days without a
 weigh-in). 7 days matches Garmin's own 7-day HRV and resting-HR averages
 and cuts the day-to-day jump by 70–85% (weight 0.44 → 0.14 kg, resting
 HR 1.89 → 0.28 bpm, HRV 5.56 → 0.94 ms).
 
-Weight trend (2026-11-13; `queries.daily.calc_weight_change_per_month`,
+Weight trend (2026-11-13; `queries.fitness.calc_weight_change_per_month`,
 `formatWeightTrend` in `fitness.js`): the weight subtitle
 also gives the rate of change in kg/month, the least-squares slope over
 the weigh-ins in the 30 calendar days ending on the latest weigh-in, for
@@ -402,10 +403,10 @@ for a rate the direction is the point, so a gain gets an explicit "+".
 | Table | Columns | Shape | Fetch |
 |---|---|---|---|
 | `vo2max` | `calendar_date` (PK), `vo2max_precise_value` (NOT NULL) | Sparse — only days Garmin computed a value | `get_max_metrics_range` (whole range in one request; list of entries, value at `generic.vo2MaxPreciseValue`, entries with null `generic` or value skipped). The API has no rating (Poor…Superior) field (`maxMetCategory` is 0, not a rating), so the page shades the Cooper Institute bands Garmin uses, for men aged 30–39 (`VO2MAX_BANDS` in `fitness.js`: Fair 40.5, Good 44, Excellent 48.3, Superior 54; the same cut-offs as Garmin's manuals); switch to the 40–49 row at age 40. Bands in Garmin's gauge colours (2026-11-08, chosen over the earlier red/orange/yellow/green/blue by comparing both): Poor red, Fair orange, Good green, Excellent blue, Superior purple — as Okabe–Ito shades since the colour theme (see `charts.js`). The green highlight on EXCELLENT points was dropped (2026-11-08) as not needed: the band shows it. Drawn as 3 px filled dots on a 1.5 px line instead of ECharts' default hollow rings on a 2 px line (2026-11-08): the rings looked cartoonish, especially on a phone. Unlike ACWR the dots are kept, because the data is sparse and they show which days have a measurement |
-| `resting_hr` | `calendar_date` (PK), `resting_hr_bpm` (NOT NULL) | Sparse — days without a reading are absent | `get_rhr_daily` (list of `{calendarDate, value}`; value is a float, rounded to int). The library documents a ~1-year limit per request, so the range is fetched in ≤365-day windows (`split_date_windows` in `sync/common.py`) — one request today; more only once a bootstrap spans over a year |
-| `hrv` | `calendar_date` (PK), `hrv_value`, `hrv_status`, `baseline_low_upper`, `baseline_balanced_low`, `baseline_balanced_upper` (all nullable) | Dense — one row per day in range; null if no overnight reading | `get_hrv_data_range` → `hrvSummaries[i].lastNightAvg` (ms); missing days filled with null. The API rejects ranges over 366 days (400 error), so fetched in ≤365-day windows. Same response: `status` → `hrv_status` (`BALANCED`, `UNBALANCED`, `LOW`; Garmin's `NONE` while calibrating, the first 18 days, is stored as null, as for `training_load`), and `baseline.lowUpper` / `balancedLow` / `balancedUpper` → the three `baseline_*` columns (null while calibrating). Status is stored, not computed: the rule it follows (7-day average inside `balancedLow`–`balancedUpper`, edges included = BALANCED; outside = UNBALANCED; below `lowUpper` = LOW) matched all 99 days with a baseline but is inferred, not documented, LOW has never occurred, and recent days sit within 1 ms of the edge, where our own 7-day average (≤ 1.1 ms off Garmin's) could flip it. `weeklyAvg` and `baseline.markerValue` (Garmin's gauge position) are not stored. Page: the HRV chart draws the balanced range (green) and the strip down to `lowUpper` (yellow, dashed LOW limit) behind the dots and 7-day line, as stacked areas (`buildHrvBaselineSeries` in `fitness.js`, from `queries.daily.load_hrv_baseline` via `data-baseline`; ECharts has no fill between two lines); no legend (ECharts' default); 6 px filled dots on the 7-day line mark days whose Garmin status isn't BALANCED (UNBALANCED orange, LOW red; 3 so far: 2026-10-17, -20, -21; `buildHrvStatusSeries`), so status is read from the line, never from single dots. They replaced 14 px hollow rings (2026-11-08), which on a phone merged into one blob on the consecutive days 10-20 and 10-21; same size as ACWR's HIGH dots, so a coloured dot on a line means a status day on both charts. Compared against smaller rings, rings smaller on phones only, an orange segment of the 7-day line, and no markers; the tooltip names Garmin's status for the day. Since status follows the 7-day average, a single night outside the band (e.g. 93 ms on 2026-09-14, average 82 inside 67–83) is still BALANCED. Added 2026-10-23 (DB rebuilt; strength tables still empty) |
+| `resting_hr` | `calendar_date` (PK), `resting_hr_bpm` (NOT NULL) | Sparse — days without a reading are absent | `get_rhr_daily` (list of `{calendarDate, value}`; value is a float, rounded to int). The library documents a ~1-year limit per request, so the range is fetched in ≤365-day windows (`split_date_windows` in `sync/fitness.py`) — one request today; more only once a bootstrap spans over a year |
+| `hrv` | `calendar_date` (PK), `hrv_value`, `hrv_status`, `baseline_low_upper`, `baseline_balanced_low`, `baseline_balanced_upper` (all nullable) | Dense — one row per day in range; null if no overnight reading | `get_hrv_data_range` → `hrvSummaries[i].lastNightAvg` (ms); missing days filled with null. The API rejects ranges over 366 days (400 error), so fetched in ≤365-day windows. Same response: `status` → `hrv_status` (`BALANCED`, `UNBALANCED`, `LOW`; Garmin's `NONE` while calibrating, the first 18 days, is stored as null, as for `training_load`), and `baseline.lowUpper` / `balancedLow` / `balancedUpper` → the three `baseline_*` columns (null while calibrating). Status is stored, not computed: the rule it follows (7-day average inside `balancedLow`–`balancedUpper`, edges included = BALANCED; outside = UNBALANCED; below `lowUpper` = LOW) matched all 99 days with a baseline but is inferred, not documented, LOW has never occurred, and recent days sit within 1 ms of the edge, where our own 7-day average (≤ 1.1 ms off Garmin's) could flip it. `weeklyAvg` and `baseline.markerValue` (Garmin's gauge position) are not stored. Page: the HRV chart draws the balanced range (green) and the strip down to `lowUpper` (yellow, dashed LOW limit) behind the dots and 7-day line, as stacked areas (`buildHrvBaselineSeries` in `fitness.js`, from `queries.fitness.load_hrv_baseline` via `data-baseline`; ECharts has no fill between two lines); no legend (ECharts' default); 6 px filled dots on the 7-day line mark days whose Garmin status isn't BALANCED (UNBALANCED orange, LOW red; 3 so far: 2026-10-17, -20, -21; `buildHrvStatusSeries`), so status is read from the line, never from single dots. They replaced 14 px hollow rings (2026-11-08), which on a phone merged into one blob on the consecutive days 10-20 and 10-21; same size as ACWR's HIGH dots, so a coloured dot on a line means a status day on both charts. Compared against smaller rings, rings smaller on phones only, an orange segment of the 7-day line, and no markers; the tooltip names Garmin's status for the day. Since status follows the 7-day average, a single night outside the band (e.g. 93 ms on 2026-09-14, average 82 inside 67–83) is still BALANCED. Added 2026-10-23 (DB rebuilt; strength tables still empty) |
 | `weight` | `calendar_date` (PK), `weight_kg` (NOT NULL) | Sparse — weigh-in days only; the chart line connects weigh-ins | `get_weight_snapshot` → `dateWeightList` (whole range in one request, no limit observed). `weight` is in grams → kg (2 dp). `sourceType == "USER_SETTING"` entries (the weight from Garmin profile settings, not a weigh-in) are skipped. Several weigh-ins on one day → latest by `timestampGMT`. Page: dots plus 7-day line, with the creatine marker (`WEIGHT_MARKERS`) as an ECharts `markLine`, its label running along the line inside the plot (`insideEndTop`) and no end symbols; chosen 2026-11-08 over a larger top margin, a horizontal label drawn with `graphic` and no label, since the default label sat on the subtitle |
-| `sleep` | `calendar_date` (PK), `sleep_duration_minutes` (nullable), `sleep_need_minutes` (NOT NULL) | Sparse — recorded nights only (a missed night has no entry at all, so there's no need value to store; the chart shows no bar for it). Duration stays nullable in case Garmin sends a night with a need but no duration; none so far | `get_sleep_daily` → `values.totalSleepTimeInSeconds` (→ minutes, rounded) and `values.sleepNeed` (already minutes); entries without `sleepNeed` skipped. The library splits ranges into 28-day requests itself. Charted as one bar per night (`queries.daily.load_sleep_shortfall`): duration minus need, in minutes, orange below zero (short of need), blue above — the status orange and blue at 50% opacity (`getShortfallColor`), so the 7-day line stands out (2026-11-08, with the colour theme; full-strength orange filled the chart, as most nights are short); one colour for all bars was tried and rejected, as the sign should show in the colour — plus a 7-day rolling-average line on top (`queries.daily.calc_7day_rolling_mean`, as for resting HR/HRV/weight), in the accent colour. Each point also carries the night's sleep (`slept`, minutes), so the tooltip shows `-51 min (slept 6:59)` (`formatMinutes` in `fitness.js`) and the average (`7-day average: -68 min`). Replaces an earlier two-line chart (sleep, dashed sleep need, in hours): the need is ~470 min almost every night, so the flat need line added little, while the gap to it is what matters (short on 88 of 116 nights, by 63 min on average) |
+| `sleep` | `calendar_date` (PK), `sleep_duration_minutes` (nullable), `sleep_need_minutes` (NOT NULL) | Sparse — recorded nights only (a missed night has no entry at all, so there's no need value to store; the chart shows no bar for it). Duration stays nullable in case Garmin sends a night with a need but no duration; none so far | `get_sleep_daily` → `values.totalSleepTimeInSeconds` (→ minutes, rounded) and `values.sleepNeed` (already minutes); entries without `sleepNeed` skipped. The library splits ranges into 28-day requests itself. Charted as one bar per night (`queries.fitness.load_sleep_shortfall`): duration minus need, in minutes, orange below zero (short of need), blue above — the status orange and blue at 50% opacity (`getShortfallColor`), so the 7-day line stands out (2026-11-08, with the colour theme; full-strength orange filled the chart, as most nights are short); one colour for all bars was tried and rejected, as the sign should show in the colour — plus a 7-day rolling-average line on top (`queries.fitness.calc_7day_rolling_mean`, as for resting HR/HRV/weight), in the accent colour. Each point also carries the night's sleep (`slept`, minutes), so the tooltip shows `-51 min (slept 6:59)` (`formatClock` in `charts.js`) and the average (`7-day average: -68 min`). Replaces an earlier two-line chart (sleep, dashed sleep need, in hours): the need is ~470 min almost every night, so the flat need line added little, while the gap to it is what matters (short on 88 of 116 nights, by 63 min on average) |
 | `training_load` | `calendar_date` (PK), `acwr_status`, `acute_load`, `chronic_load`, `acwr_ratio` (all nullable) | Dense — the API returns every day; all four columns nulled together when `acwrStatus == "NONE"` (onboarding, 06-28 to 07-03). `acwr_ratio` can also be null on days that do have a status (07-04 to 07-10); stored as Garmin reports it, not recomputed (Garmin's ratio isn't a plain acute/chronic division) | `get_weekly_training_status` → `reportData[<deviceId>][i].acuteTrainingLoadDTO`: `acwrStatus`, `dailyTrainingLoadAcute`, `dailyTrainingLoadChronic`, `dailyAcuteChronicWorkloadRatio`. Whole range in one request, no limit observed. Entries with `primaryTrainingDevice == false` skipped. Page: a line of the ratio (`plotAcwrChart`), with shaded status bands behind it (LOW < 0.8, OPTIMAL 0.8–1.5, HIGH ≥ 1.5; `ACWR_BANDS` in `fitness.js`). The cut-offs are inferred from the data — every stored status matches them — not from Garmin documentation; a VERY HIGH status (sports-science literature uses > 2.0) has never been observed, so it has no band yet. The y-axis reaches at least 1.7 (`getAcwrAxisMax`) so the HIGH band is always visible. Points with a ratio in the HIGH band (≥ 1.5, read from `ACWR_BANDS`) are drawn as 6 px red dots (`buildHighlightedPairs`); kept on 2026-11-08 after comparing with no highlight (unlike VO2max's). The other days have no point and the line is 1.5 px instead of the 2 px default (chosen 2026-11-08): with ~120 daily values, ECharts' default hollow rings overlapped into beads, worst on a phone; compared against small filled dots, smaller rings on phones, smoothed, step and daily dots plus 7-day average. Considered and not built (2026-10-25): a daily training-load bar chart under ACWR (per-activity `activityTrainingLoad`, stacked by type) to explain its peaks and dips — the ACWR chart is enough as it is |
 | `calories` | `calendar_date` (PK), `active_kcal` (nullable), `resting_kcal` (NOT NULL) | Sparse — days without data are absent. Daily totals, not per activity (the activity list's `calories` / `bmrCalories` are not stored). Resting is BMR, estimated from the profile, so a null could only be a bug; active stays nullable in case Garmin sends a day with BMR but no movement data (none so far: 131 days from `FIRST_DATA_DATE` with both values, no gaps). The day in progress is partial (resting 1540 on 2026-11-05 vs. ~1830–1934 on full days) and is re-fetched by the shared policy | `get_calories_daily` (same wellness-stats endpoint as `get_rhr_daily`, metric IDs 22 active, 23 BMR; so ≤365-day windows, as for `resting_hr`) → `active`, `resting` (floats, always whole; rounded to int). The library's `total` (its own `active + resting`, with a missing value counted as 0) is not stored; total is derived when needed. Chosen over `get_daily_stats(…, "CALORIES")` (Garmin's own total, range limit untested) and per-day `get_user_summary` (one request per day) for consistency with `resting_hr`. Not charted yet (2026-11-06) |
 
@@ -468,7 +469,7 @@ as the accent line, like the sleep chart. Subtitle: this week's km
 | Table | Columns | Notes |
 |---|---|---|
 | `strength_sessions` | `activity_id` (PK), `start_time_local`, `workout_id`, `session_label` (all NOT NULL), `exercise_summary` (nullable) | Every activity with `activityType == "strength_training"` **and** a `workoutId` (activities from one of your Garmin Connect workouts); free sessions without one are skipped. Fetch: `get_activities_by_date(start, end)` with no type filter, then the type check — `strength_training` is a sub-type, which the endpoint rejects as a filter (400 "Activity type cannot be an activity sub type"). `session_label` = the activity name as-is (e.g. `S1 Squats`): Garmin names each session after its workout, so the name is the session group, the same idea as `run_type` from run names. Chosen over a hand-entered `workout_sessions` lookup (`workoutId` → label): every workout's 7–8 sessions so far have one `workoutId` and one matching name, and the name needs no table, no seed file and survives rebuilds, while a new workout version (new `workoutId`) with the same name just continues the group. Renaming a workout starts a new group (rename old sessions in Garmin to merge); two different workouts with one name would merge. `exercise_summary` = the list's `summarizedExerciseSets` as JSON text, used only to detect edited sets, not charted. Nullable: what Garmin sends for a workout session with no sets is unknown (all 35 so far have sets and a summary), and such a session is a legitimate state; null vs. null counts as unchanged. Refresh: as for `runs`, by `activity_id` over the whole list (see "Activity sync by ID"). |
-| `strength_sets` | `activity_id` (FK → `strength_sessions`, `ON DELETE CASCADE`), `set_index` (0-based, ACTIVE sets only), `category`, `reps` (NOT NULL), `name`, `weight_kg` (nullable); PK `(activity_id, set_index)` | Fetched via `get_activity_exercise_sets` for new sessions and sessions whose `exercise_summary` changed (then deleted and re-inserted), filtered to `setType == "ACTIVE"`, taking `exercises[0]` (Garmin's top detected exercise). `weight` is in grams → kg (2 dp). `name` is nullable: Garmin sends only `category` on some sets (25 of 899: 13 pull-up, 12 crunch). `weight_kg` is nullable and stored as given: bodyweight sets come as `0`, `-0` or missing (2 sets). Charts count a missing or `-0` weight as 0 kg added. Names were made consistent at the source (see the strength page in "Pages"). |
+| `strength_sets` | `activity_id` (FK → `strength_sessions`, `ON DELETE CASCADE`), `set_index` (0-based, ACTIVE sets only), `category`, `reps` (NOT NULL), `name`, `weight_kg` (nullable); PK `(activity_id, set_index)` | Fetched via `get_activity_exercise_sets` for new and changed sessions (then deleted and re-inserted), filtered to `setType == "ACTIVE"`, taking `exercises[0]` (Garmin's top detected exercise). `weight` is in grams → kg (2 dp). `name` is nullable: Garmin sends only `category` on some sets (25 of 899: 13 pull-up, 12 crunch). `weight_kg` is nullable and stored as given: bodyweight sets come as `0`, `-0` or missing (2 sets). Charts count a missing or `-0` weight as 0 kg added. Names were made consistent at the source (see the strength page in "Pages"). |
 
 ## Code structure
 
@@ -492,9 +493,8 @@ All paths below are inside `fitness/`.
   read for a chart), `calc_*` (a calculation), `build_*` (assemble a
   data structure), `format_*` (to display text); in JS `plot…` (draws a
   chart now), `get…` (a lookup), `build…`, `format…`. Exceptions: Flask route functions
-  (`<page>_page`, `index`, `sync`), `main`, `init_app`. The JS follows the same
-  style rules as the Python (no ternaries, explicit `for` loops instead
-  of `.map`/`.filter`/`.forEach`, one `return` per function).
+  (`<page>_page`, `index`, `sync`), `main`. The JS follows the same
+  style rules as the Python.
 - `app.py` — Flask routes only. Flat, no application factory, no
   blueprints (not worth the overhead for 3 pages and no test suite).
   Page route functions are named `<page>_page`
@@ -506,8 +506,8 @@ All paths below are inside `fitness/`.
   SQLite connection via `flask.g` and
   `app.teardown_appcontext`, following Flask's own documented pattern.
 - `queries/` — read-only SQL for the pages, one module per page like
-  `sync/`: `daily.py` (fitness page), `running.py`, `strength.py`;
-  routes import them as `from fitness.queries import daily, running,
+  `sync/`: `fitness.py`, `running.py`, `strength.py`;
+  routes import them as `from fitness.queries import fitness, running,
   strength`. One named function per chart (`load_vo2max`, …), returning
   plain Python data ready for `| tojson`. Daily series share
   `load_daily_points(table, value_column)` ({x: date, y: value} points,
@@ -531,12 +531,13 @@ All paths below are inside `fitness/`.
 - `sync/` — fetch/transform/store logic for every table, one module
   per page:
   - `__init__.py` — `main()`: log in, open the DB, run each page's
-    `sync_all` (daily: `(conn, client)`; running and strength also get
+    `sync_all` (fitness: `(conn, client)`; running and strength also get
     the activity list, read once by `fetch_all_activities` and shared),
     commit once at the end (any failure rolls back the whole run). `__main__.py` just calls it, so the command is
     still `python -m fitness.sync`.
-  - `common.py` — `split_date_windows`, `list_days_in_range`, and the activity-sync helpers (`fetch_all_activities`, `store_by_id` and the small functions it calls, `format_sync_counts`).
-  - `daily.py` — the seven fitness-page tables, `find_daily_start_date`, and
+  - `common.py` — the activity-sync helpers (`fetch_all_activities`, `store_by_id` and the small functions it calls, `format_sync_counts`).
+  - `fitness.py` — the seven fitness-page tables, `find_daily_start_date`,
+    `split_date_windows`, `list_days_in_range`, and
     the per-endpoint range limits (`RESTING_HR_MAX_DAYS`,
     `HRV_MAX_DAYS`, `CALORIES_MAX_DAYS`).
   - `running.py` — `runs`.
@@ -551,11 +552,11 @@ All paths below are inside `fitness/`.
   - Internal organization: one `sync_<table>` function per table with
     its own fetch/parse/store steps. Shared helpers are only introduced
     once duplication is visible across 2–3 real tables, not guessed at
-    upfront. Extracted so far: in `daily.py`, `find_daily_start_date`
+    upfront. Extracted so far: in `fitness.py`, `find_daily_start_date`
     (refresh start for daily tables) and `store_daily(conn, table,
-    columns, rows)` (writes daily rows); in `common.py`, `split_date_windows`
-    (split long ranges for endpoints with a per-request limit),
-    `list_days_in_range` (fill dense tables), and for the activity tables
+    columns, rows)` (writes daily rows), `split_date_windows`
+    (split long ranges for endpoints with a per-request limit) and
+    `list_days_in_range` (fill dense tables); in `common.py`, for the activity tables
     `store_by_id(conn, table, columns, rows)` (compares by `activity_id`:
     inserts new, updates changed, deletes missing rows, with the
     empty-list guard; returns the new, changed and deleted ids; runs and
@@ -687,6 +688,12 @@ All paths below are inside `fitness/`.
     doesn't follow its container's size by itself.
   - `buildPairs(points, key = "y")` — `{x, y}` points to the `[date,
     value]` pairs ECharts takes.
+  - `buildAverageSeries(name, points)` — a rolling-average line in the
+    accent colour (fitness 7-day, running 4-week).
+  - `DOTTED_LINE_STYLE` — 3 px filled dots on a 1.5 px line (VO2max,
+    pace, all runs, strength's average).
+  - `formatClock(value)` — `448` → `7:28`, for pace (s/km) and sleep
+    (minutes).
   - Colour theme (2026-11-08): the Okabe–Ito colour-blind-safe palette
     throughout, and one rule: raw values are muted grey, the trend
     carries the accent, and status colours mean status only. Chosen
@@ -708,7 +715,7 @@ All paths below are inside `fitness/`.
       colours (green, yellow, orange, red, blue, purple, as Okabe–Ito
       shades) for bands, highlighted points, HRV's baseline and status
       dots, and sleep's bars.
-  - `GREYS.guide` (25% black) for background edges (HRV's baseline).
+  - `GUIDE_COLOR` (25% black) for background edges (HRV's baseline).
   - Subtitles: `buildSubtitle(element, formatValue)` (latest value),
     `buildDatedSubtitle(point, formatPoint)`, with `findLatestPoint`,
     `countDaysAgo`, `formatDaysAgo`, `parseLocalDate` (a `YYYY-MM-DD`
@@ -725,7 +732,7 @@ All paths below are inside `fitness/`.
   (`WEIGHT_MARKERS`: creatine 5 g/day from 2026-10-07), like
   `ACWR_BANDS`; move them to a table only if they multiply or are
   needed on several charts. Page-specific helpers (`ACWR_BANDS`,
-  `VO2MAX_BANDS`, `formatMinutes`, `formatPace`) stay in the page's file
+  `VO2MAX_BANDS`) stay in the page's file
   until another page needs them — same "wait for real duplication"
   principle as `sync/`; the helpers above moved to `charts.js` once the
   same code was on all three pages.

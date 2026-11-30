@@ -93,7 +93,7 @@ def sync_weather(conn, client, activity_ids):
     update_rows(conn, "runs", WEATHER_COLUMNS, rows)
 
 
-def sync_runs(conn, client, activities):
+def sync_all(conn, client, activities):
     rows = parse_runs(activities)
     new_ids, changed_ids, deleted_ids = store_by_id(
         conn, "runs", RUN_COLUMNS, rows
@@ -103,7 +103,3 @@ def sync_runs(conn, client, activities):
     print(
         format_sync_counts("runs", len(rows), new_ids, changed_ids, deleted_ids)
     )
-
-
-def sync_all(conn, client, activities):
-    sync_runs(conn, client, activities)

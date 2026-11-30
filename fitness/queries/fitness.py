@@ -8,14 +8,10 @@ from fitness.db import get_db
 def load_daily_points(table, value_column):
     """{x: date, y: value} points for a daily table, oldest first."""
     # Identifiers are internal constants, never user input.
-    rows = (
-        get_db()
-        .execute(
-            f"SELECT calendar_date, {value_column} AS value"
-            f" FROM {table} ORDER BY calendar_date"
-        )
-        .fetchall()
-    )
+    rows = get_db().execute(
+        f"SELECT calendar_date, {value_column} AS value"
+        f" FROM {table} ORDER BY calendar_date"
+    ).fetchall()
     points = []
     for row in rows:
         point = {"x": row["calendar_date"], "y": row["value"]}
@@ -65,15 +61,11 @@ def load_hrv():
 
 def load_hrv_baseline():
     """Per day: Garmin's HRV status and baseline limits (nulls kept)."""
-    rows = (
-        get_db()
-        .execute(
-            "SELECT calendar_date, hrv_status, baseline_low_upper,"
-            " baseline_balanced_low, baseline_balanced_upper"
-            " FROM hrv ORDER BY calendar_date"
-        )
-        .fetchall()
-    )
+    rows = get_db().execute(
+        "SELECT calendar_date, hrv_status, baseline_low_upper,"
+        " baseline_balanced_low, baseline_balanced_upper"
+        " FROM hrv ORDER BY calendar_date"
+    ).fetchall()
     days = []
     for row in rows:
         days.append(
@@ -94,14 +86,10 @@ def load_weight():
 
 def load_sleep_shortfall():
     """Per night: sleep minus need in minutes (negative = short), and sleep."""
-    rows = (
-        get_db()
-        .execute(
-            "SELECT calendar_date, sleep_duration_minutes, sleep_need_minutes"
-            " FROM sleep ORDER BY calendar_date"
-        )
-        .fetchall()
-    )
+    rows = get_db().execute(
+        "SELECT calendar_date, sleep_duration_minutes, sleep_need_minutes"
+        " FROM sleep ORDER BY calendar_date"
+    ).fetchall()
     points = []
     for row in rows:
         shortfall = None

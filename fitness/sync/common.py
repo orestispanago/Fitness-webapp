@@ -1,30 +1,6 @@
-from datetime import date, timedelta
+from datetime import date
 
 from fitness.config import FIRST_DATA_DATE
-
-
-def split_date_windows(start, end, max_days):
-    """Split the inclusive ISO date range into windows of at most max_days."""
-    windows = []
-    window_start = date.fromisoformat(start)
-    last = date.fromisoformat(end)
-    while window_start <= last:
-        window_end = window_start + timedelta(days=max_days - 1)
-        if window_end > last:
-            window_end = last
-        windows.append((window_start.isoformat(), window_end.isoformat()))
-        window_start = window_end + timedelta(days=1)
-    return windows
-
-
-def list_days_in_range(start, end):
-    days = []
-    day = date.fromisoformat(start)
-    last = date.fromisoformat(end)
-    while day <= last:
-        days.append(day.isoformat())
-        day = day + timedelta(days=1)
-    return days
 
 
 # Activity tables (runs, strength_sessions): synced by activity_id over the

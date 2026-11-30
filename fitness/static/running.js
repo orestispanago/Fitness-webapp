@@ -1,32 +1,21 @@
-// 448 -> "7:28"
-function formatPace(secondsPerKm) {
-  const rounded = Math.round(secondsPerKm);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = String(rounded % 60).padStart(2, "0");
-  return `${minutes}:${seconds}`;
-}
-
 function formatPaceTooltip(params) {
   const pace = params[0].value[1];
-  return `${params[0].axisValueLabel}<br>Pace: ${formatPace(pace)} /km`;
+  return `${params[0].axisValueLabel}<br>Pace: ${formatClock(pace)} /km`;
 }
 
 function plotPaceChart() {
   const element = document.getElementById("pace-chart");
-  const subtitle = buildSubtitle(element, (value) => `${formatPace(value)} /km`);
-  const option = buildChartOption(element, subtitle.text);
+  const subtitle = buildSubtitle(element, (value) => `${formatClock(value)} /km`);
+  const option = buildChartOption(element, subtitle);
   option.tooltip.formatter = formatPaceTooltip;
-  option.yAxis.axisLabel = { formatter: (value) => formatPace(value) };
+  option.yAxis.axisLabel = { formatter: (value) => formatClock(value) };
   option.series = [{
     name: "Pace",
     type: "line",
     data: buildPairs(JSON.parse(element.dataset.points)),
-    // Small filled dots on a thinner line, as on VO2max (see SPEC.md)
-    symbol: "circle",
-    symbolSize: 3,
-    lineStyle: { width: 1.5 },
+    ...DOTTED_LINE_STYLE,
   }];
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 // Highlighted runs, in legend order; the rest show only as grey points
@@ -55,10 +44,7 @@ function buildAllRunsSeries(runs) {
     type: "line",
     data: data,
     color: RAW_DATA_COLOR,
-    // Small filled dots on a 1.5 px line, as on VO2max (see SPEC.md)
-    symbol: "circle",
-    symbolSize: 3,
-    lineStyle: { width: 1.5 },
+    ...DOTTED_LINE_STYLE,
   };
 }
 
@@ -96,14 +82,14 @@ function formatRunTooltip(params) {
   }
   lines.push(run.name);
   lines.push(`${run.y} m/beat`);
-  lines.push(`${formatPace(run.pace)} / km at ${run.hr} bpm`);
+  lines.push(`${formatClock(run.pace)} / km at ${run.hr} bpm`);
   return lines.join("<br>");
 }
 
 function plotMetresPerBeatChart() {
   const element = document.getElementById("metres-per-beat-chart");
   const runs = JSON.parse(element.dataset.points);
-  const option = buildChartOption(element, buildSubtitle(element).text);
+  const option = buildChartOption(element, buildSubtitle(element));
   option.tooltip.formatter = formatRunTooltip;
   // Compact legend below the plot
   option.legend = {
@@ -117,7 +103,7 @@ function plotMetresPerBeatChart() {
   for (const highlight of HIGHLIGHTS) {
     option.series.push(buildHighlightSeries(runs, highlight));
   }
-  return plotChart(element, {
+  plotChart(element, {
     baseOption: option,
     // ECharts reserves no room for the legend: 2 rows on a phone, 1 wider
     media: [
@@ -185,15 +171,9 @@ function plotWeeklyDistanceChart() {
       data: buildWeeklyDistanceBars(weeks),
       color: RAW_DATA_COLOR,
     },
-    {
-      name: "4-week average",
-      type: "line",
-      data: buildPairs(JSON.parse(element.dataset.average)),
-      symbol: "none",
-      color: ACCENT_COLOR,
-    },
+    buildAverageSeries("4-week average", JSON.parse(element.dataset.average)),
   ];
-  return plotChart(element, option);
+  plotChart(element, option);
 }
 
 plotPaceChart();

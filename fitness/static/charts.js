@@ -22,10 +22,11 @@ function getStatusColor(name, alpha = 1) {
   return `rgba(${STATUS_COLORS[name]}, ${alpha})`;
 }
 
-// Greys for non-data marks: guide for background edges (HRV baseline)
-const GREYS = {
-  guide: "rgba(0, 0, 0, 0.25)",
-};
+// Grey for background edges (HRV baseline)
+const GUIDE_COLOR = "rgba(0, 0, 0, 0.25)";
+
+// Small filled dots on a thinner line, for trend lines (see SPEC.md)
+const DOTTED_LINE_STYLE = { symbol: "circle", symbolSize: 3, lineStyle: { width: 1.5 } };
 
 // The last point with a value at key, or null if there is none
 function findLatestPoint(points, key) {
@@ -64,6 +65,14 @@ function formatDaysAgo(days) {
   return text;
 }
 
+// 448 -> "7:28" (pace in s/km), 419 -> "6:59" (sleep in minutes)
+function formatClock(value) {
+  const rounded = Math.round(value);
+  const whole = Math.floor(rounded / 60);
+  const rest = String(rounded % 60).padStart(2, "0");
+  return `${whole}:${rest}`;
+}
+
 // "Sat, Nov 7", for tooltips
 function formatDate(date) {
   return date.toLocaleDateString("en-US", {
@@ -82,12 +91,11 @@ function formatWithUnit(value, unit) {
   return text;
 }
 
-// Subtitle "<formatPoint(point)> · today"; none if point is null
+// Subtitle "<formatPoint(point)> · today"; empty if point is null
 function buildDatedSubtitle(point, formatPoint) {
-  const subtitle = { display: false, text: "" };
+  let subtitle = "";
   if (point !== null) {
-    subtitle.display = true;
-    subtitle.text = `${formatPoint(point)} · ${formatDaysAgo(countDaysAgo(point.x))}`;
+    subtitle = `${formatPoint(point)} · ${formatDaysAgo(countDaysAgo(point.x))}`;
   }
   return subtitle;
 }
@@ -102,24 +110,22 @@ function buildSubtitle(element, formatValue = formatWithUnit) {
 
 // The first band whose label matches, e.g. "HIGH" in ACWR_BANDS
 function findBand(bands, label) {
-  let found = null;
   for (const band of bands) {
-    if (found === null && band.label === label) {
-      found = band;
+    if (band.label === label) {
+      return band;
     }
   }
-  return found;
+  return null;
 }
 
 // The first band value falls in, e.g. OPTIMAL for 0.9 in ACWR_BANDS
 function findBandForValue(bands, value) {
-  let found = null;
   for (const band of bands) {
-    if (found === null && isInBand(value, band)) {
-      found = band;
+    if (isInBand(value, band)) {
+      return band;
     }
   }
-  return found;
+  return null;
 }
 
 // Whether value falls in band ({ from, to }; null = open-ended)
@@ -136,6 +142,17 @@ function buildPairs(points, key = "y") {
     pairs.push([point.x, point[key]]);
   }
   return pairs;
+}
+
+// A trend's rolling average as a line in the accent colour
+function buildAverageSeries(name, points) {
+  return {
+    name: name,
+    type: "line",
+    data: buildPairs(points),
+    symbol: "none",
+    color: ACCENT_COLOR,
+  };
 }
 
 // Date x-axis for every chart: at least a month between ticks, so day and
@@ -188,7 +205,6 @@ function plotChart(element, option) {
   const chart = echarts.init(element);
   chart.setOption(option);
   CHARTS.push(chart);
-  return chart;
 }
 
 // ECharts doesn't follow its container's size by itself
