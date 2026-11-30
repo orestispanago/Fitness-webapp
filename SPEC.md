@@ -9,7 +9,8 @@ charts, built incrementally, one vertical slice at a time.
   marker for the creatine start date), sleep
   shortfall (sleep minus sleep need, per night), ACWR status flag.
 - `/running` — pace for base-HR runs only, plus
-  metres per heartbeat (speed ÷ average HR) for all runs. No aerobic
+  metres per heartbeat (speed ÷ average HR) for all runs, and weekly
+  distance. No aerobic
   decoupling chart: one was built (efficiency, speed ÷ HR, in km 2–3
   vs. km 4–5 of each base-HR run, from a `laps` table) and removed on
   2026-10-26, with the `laps` table and its sync, because it was hard
@@ -450,6 +451,13 @@ rows on a phone), 55 px wider. On phones this chart is 300 px tall
 (`.chart-legend`), not 240, to give the plot back the legend's room.
 Chosen 2026-11-08 over the legend between subtitle and plot, a one-row
 scrolling legend and no legend.
+
+Weekly distance (2026-11-30, `queries.running.load_weekly_distance`):
+one grey bar per week (Monday start, all runs) from the first run's week
+to the current one, empty weeks included, with the 4-week average
+(`calc_4week_rolling_mean`; the first 3 weeks average the weeks so far)
+as the accent line, like the sleep chart. Subtitle: this week's km
+("0 km this week"). Tooltip: "Week of …", runs and km, the average.
 
 | Table | Columns | Notes |
 |---|---|---|

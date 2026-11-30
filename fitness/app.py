@@ -96,10 +96,14 @@ def fitness_page():
 def running_page():
     pace = running.load_run_pace()
     metres_per_beat = running.load_metres_per_beat()
+    weekly_distance = running.load_weekly_distance()
+    weekly_distance_avg = running.calc_4week_rolling_mean(weekly_distance)
     return render_template(
         "running.html",
         pace=pace,
         metres_per_beat=metres_per_beat,
+        weekly_distance=weekly_distance,
+        weekly_distance_avg=weekly_distance_avg,
     )
 
 

@@ -12,6 +12,10 @@
   <div>
     <div class="chart" id="pace-chart" data-title="Pace (base-HR runs)" data-points='{{ pace | tojson }}'></div>
   </div>
+  <div>
+    <div class="chart" id="weekly-distance-chart" data-title="Weekly distance" data-unit="km"
+      data-points='{{ weekly_distance | tojson }}' data-average='{{ weekly_distance_avg | tojson }}'></div>
+  </div>
 </div>
 
 <script src="{{ url_for('static', filename='running.js') }}"></script>

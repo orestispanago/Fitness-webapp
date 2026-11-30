@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from fitness.db import get_db
 from fitness.queries.common import get_date_part
 
@@ -39,4 +41,56 @@ def load_metres_per_beat():
             "feels": row["apparent_temp_c"],
             "humidity": row["relative_humidity"],
         })
+    return points
+
+
+def get_week_start(day):
+    """The Monday of day's week."""
+    return day - timedelta(days=day.weekday())
+
+
+def calc_run_totals_by_week(rows):
+    """{Monday: {"metres", "runs"}} for the weeks that have runs."""
+    totals = {}
+    for row in rows:
+        week = get_week_start(date.fromisoformat(get_date_part(row["start_time_local"])))
+        if week not in totals:
+            totals[week] = {"metres": 0, "runs": 0}
+        totals[week]["metres"] += row["distance_m"]
+        totals[week]["runs"] += 1
+    return totals
+
+
+def load_weekly_distance():
+    """One point per week (Monday), from the first run's week to this one,
+    empty weeks included: km and the number of runs."""
+    rows = get_db().execute(
+        "SELECT start_time_local, distance_m FROM runs ORDER BY start_time_local"
+    ).fetchall()
+    totals = calc_run_totals_by_week(rows)
+    weeks = []
+    if not totals:
+        return weeks
+    week = min(totals)
+    last_week = get_week_start(date.today())
+    while week <= last_week:
+        total = totals.get(week, {"metres": 0, "runs": 0})
+        weeks.append({
+            "x": week.isoformat(),
+            "y": round(total["metres"] / 1000, 1),
+            "runs": total["runs"],
+        })
+        week += timedelta(weeks=1)
+    return weeks
+
+
+def calc_4week_rolling_mean(weeks):
+    """Mean of each week and the 3 before it; the first weeks use those so far."""
+    points = []
+    for i in range(len(weeks)):
+        window = weeks[max(0, i - 3):i + 1]
+        total = 0
+        for week in window:
+            total += week["y"]
+        points.append({"x": weeks[i]["x"], "y": round(total / len(window), 1)})
     return points

@@ -127,5 +127,75 @@ function plotMetresPerBeatChart() {
   });
 }
 
+// "1 run", "2 runs"
+function formatRunCount(count) {
+  let text = `${count} runs`;
+  if (count === 1) {
+    text = "1 run";
+  }
+  return text;
+}
+
+// "2 runs, 10.1 km" for a bar, "4-week average: 9.4 km" for the line
+function formatWeeklyDistanceItem(item) {
+  let text = `${item.marker}4-week average: ${item.value[1]} km`;
+  if (item.seriesType === "bar") {
+    text = `${item.marker}${formatRunCount(item.data.runs)}, ${item.value[1]} km`;
+  }
+  return text;
+}
+
+function formatWeeklyDistanceTooltip(params) {
+  const lines = [`Week of ${params[0].axisValueLabel}`];
+  for (const item of params) {
+    lines.push(formatWeeklyDistanceItem(item));
+  }
+  return lines.join("<br>");
+}
+
+// One bar per week; the number of runs rides along for the tooltip
+function buildWeeklyDistanceBars(weeks) {
+  const data = [];
+  for (const week of weeks) {
+    data.push({ value: [week.x, week.y], runs: week.runs });
+  }
+  return data;
+}
+
+// "5 km this week"; the last point is always the current week
+function buildWeeklyDistanceSubtitle(weeks) {
+  let text = "";
+  if (weeks.length > 0) {
+    text = `${weeks[weeks.length - 1].y} km this week`;
+  }
+  return text;
+}
+
+// Weekly km as grey bars (raw values) and their 4-week average as the
+// accent line, as on the sleep chart (see SPEC.md)
+function plotWeeklyDistanceChart() {
+  const element = document.getElementById("weekly-distance-chart");
+  const weeks = JSON.parse(element.dataset.points);
+  const option = buildChartOption(element, buildWeeklyDistanceSubtitle(weeks));
+  option.tooltip.formatter = formatWeeklyDistanceTooltip;
+  option.series = [
+    {
+      name: "Weekly distance",
+      type: "bar",
+      data: buildWeeklyDistanceBars(weeks),
+      color: RAW_DATA_COLOR,
+    },
+    {
+      name: "4-week average",
+      type: "line",
+      data: buildPairs(JSON.parse(element.dataset.average)),
+      symbol: "none",
+      color: ACCENT_COLOR,
+    },
+  ];
+  return plotChart(element, option);
+}
+
 plotPaceChart();
 plotMetresPerBeatChart();
+plotWeeklyDistanceChart();
