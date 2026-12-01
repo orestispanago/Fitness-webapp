@@ -67,7 +67,15 @@ function buildHighlightSeries(runs, highlight) {
   };
 }
 
-// The date, the weather when the run has a report, then the run
+// "5:26 PM" from "2026-10-21 17:26:29"
+function formatTime(timestamp) {
+  return new Date(timestamp.replace(" ", "T")).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+// The date and time, the weather when the run has a report, then the run
 function formatRunTooltip(params) {
   let run = null;
   for (const item of params) {
@@ -75,7 +83,7 @@ function formatRunTooltip(params) {
       run = item.data.run;
     }
   }
-  const lines = [params[0].axisValueLabel];
+  const lines = [`${params[0].axisValueLabel}, ${formatTime(run.start)}`];
   if (run.temp !== null) {
     lines.push(`${Math.round(run.temp)} °C, feels ${Math.round(run.feels)} °C, ` +
       `${run.humidity}% RH`);

@@ -31,6 +31,7 @@ def load_metres_per_beat():
         metres_per_minute = row["distance_m"] / (row["duration_s"] / 60)
         points.append({
             "x": get_date_part(row["start_time_local"]),
+            "start": row["start_time_local"],
             "y": round(metres_per_minute / row["avg_hr"], 3),
             "name": row["activity_name"],
             "location": row["location"],

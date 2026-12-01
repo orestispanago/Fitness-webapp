@@ -434,8 +434,9 @@ replaced a planned pace-vs-HR-by-location scatter, which with HR capped
 just repeated the pace chart (base-HR runs all sit at 131–137 bpm in one
 location), while metres per heartbeat across all runs shows the trend
 for every run type (0.87–0.95 in early July, 0.99–1.07 in Sep–Oct).
-Each point also carries name, location, type, pace, HR and weather for
-the tooltip; the weather goes on a line below the date, rounded to whole
+Each point also carries start time, name, location, type, pace, HR and
+weather for the tooltip; the start time follows the date in 12-hour
+format ("Sat, Nov 7, 5:26 PM"), the weather goes on a line below, rounded to whole
 °C and %, and is left out for a run without a report.
 
 All runs are one grey line with points (`buildAllRunsSeries`, legend
